@@ -1,0 +1,105 @@
+<%- include('header') %>
+  <h1>All Recipes</h1>
+
+  <!-- Search & Category Filter -->
+  <form action="/" method="GET" class="filter-bar">
+    <div class="filter-row">
+      <div class="search-group">
+        <label for="search-input" class="visually-hidden">Search recipes</label>
+        <input
+          type="text"
+          id="search-input"
+          name="search"
+          class="search-input"
+          placeholder="Search by title or ingredient..."
+          value="<%= searchTerm %>"
+        >
+        <button type="submit" class="btn btn-sm btn-primary search-btn">Search</button>
+        <% if (searchTerm) { %>
+          <a href="/<%= selectedCategory ? '?category=' + encodeURIComponent(selectedCategory) : '' %>" class="btn btn-sm btn-secondary">Clear</a>
+        <% } %>
+      </div>
+    </div>
+    <div class="filter-row">
+      <label for="category-filter" class="filter-label">Category:</label>
+      <div class="filter-controls">
+        <select id="category-filter" name="category" class="filter-select" onchange="this.form.submit()">
+          <option value="" <%= selectedCategory === '' ? 'selected' : '' %>>All Categories</option>
+          <% categories.forEach(cat => { %>
+            <option value="<%= cat %>" <%= selectedCategory === cat ? 'selected' : '' %>><%= cat %></option>
+          <% }) %>
+        </select>
+        <% if (selectedCategory) { %>
+          <a href="/<%= searchTerm ? '?search=' + encodeURIComponent(searchTerm) : '' %>" class="btn btn-sm btn-secondary">Clear</a>
+        <% } %>
+      </div>
+    </div>
+  </form>
+
+  <% if (recipes.length === 0) { %>
+    <div class="empty-state">
+      <% if (searchTerm && selectedCategory) { %>
+        <p>No recipes match "<%= searchTerm %>" in "<%= selectedCategory %>".</p>
+        <a href="/" class="btn btn-secondary">View All Recipes</a>
+      <% } else if (searchTerm) { %>
+        <p>No recipes match "<%= searchTerm %>".</p>
+        <a href="/" class="btn btn-secondary">View All Recipes</a>
+      <% } else if (selectedCategory) { %>
+        <p>No recipes found in "<%= selectedCategory %>".</p>
+        <a href="/" class="btn btn-secondary">View All Recipes</a>
+      <% } else { %>
+        <p>No recipes yet. Start your collection!</p>
+        <a href="/recipes/new" class="btn btn-primary btn-lg">Create Your First Recipe</a>
+      <% } %>
+    </div>
+  <% } else { %>
+    <div class="recipe-grid">
+      <% recipes.forEach(recipe => { %>
+        <div class="recipe-card" data-recipe-id="<%= recipe.id %>">
+          <div class="card-header">
+            <h2><a href="/recipes/<%= recipe.id %>"><%= recipe.title %></a></h2>
+            <div class="card-header-end">
+              <button class="star-btn <%= recipe.favorite ? 'starred' : '' %>" data-id="<%= recipe.id %>" title="<%= recipe.favorite ? 'Remove from favorites' : 'Add to favorites' %>" aria-label="<%= recipe.favorite ? 'Remove from favorites' : 'Add to favorites' %>">
+                <%= recipe.favorite ? '★' : '☆' %>
+              </button>
+              <span class="category-badge"><%= recipe.category %></span>
+            </div>
+          </div>
+          <p class="recipe-meta">Created <%= new Date(recipe.created_at).toLocaleDateString() %></p>
+          <p class="recipe-excerpt"><%= recipe.instructions.substring(0, 120) %><% if (recipe.instructions.length > 120) { %>...<% } %></p>
+          <div class="card-actions">
+            <a href="/recipes/<%= recipe.id %>" class="btn btn-sm">View</a>
+            <a href="/recipes/<%= recipe.id %>/edit" class="btn btn-sm btn-secondary">Edit</a>
+            <form action="/recipes/<%= recipe.id %>/delete" method="POST" class="inline-form" onsubmit="return confirm('Delete this recipe?')">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+<%- include('footer') %>
+
+<script>
+  document.addEventListener('click', function(e) {
+    const starBtn = e.target.closest('.star-btn');
+    if (!starBtn) return;
+
+    const id = starBtn.dataset.id;
+    const card = starBtn.closest('.recipe-card');
+
+    fetch('/recipes/' + id + '/favorite', { method: 'POST' })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.favorite !== undefined) {
+          starBtn.textContent = data.favorite ? '★' : '☆';
+          starBtn.classList.toggle('starred', data.favorite);
+          starBtn.title = data.favorite ? 'Remove from favorites' : 'Add to favorites';
+          starBtn.setAttribute('aria-label', starBtn.title);
+        }
+      })
+      .catch(function(err) {
+        console.error('Failed to toggle favorite:', err);
+      });
+  });
+</script>

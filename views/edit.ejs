@@ -1,0 +1,29 @@
+<%- include('header') %>
+  <h1>Edit Recipe</h1>
+  <form action="/recipes/<%= recipe.id %>" method="POST" class="recipe-form">
+    <div class="form-group">
+      <label for="title">Title</label>
+      <input type="text" id="title" name="title" required value="<%= recipe.title %>">
+    </div>
+    <div class="form-group">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <% categories.forEach(cat => { %>
+          <option value="<%= cat %>" <%= recipe.category === cat ? 'selected' : '' %>><%= cat %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="ingredients">Ingredients</label>
+      <textarea id="ingredients" name="ingredients" rows="6" required><%= recipe.ingredients %></textarea>
+    </div>
+    <div class="form-group">
+      <label for="instructions">Instructions</label>
+      <textarea id="instructions" name="instructions" rows="8" required><%= recipe.instructions %></textarea>
+    </div>
+    <div class="form-actions">
+      <a href="/recipes/<%= recipe.id %>" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">Update Recipe</button>
+    </div>
+  </form>
+<%- include('footer') %>
