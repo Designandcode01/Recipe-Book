@@ -12,7 +12,60 @@
         <span>Created: <%= new Date(recipe.created_at).toLocaleDateString() %></span>
         <span>Updated: <%= new Date(recipe.updated_at).toLocaleDateString() %></span>
       </div>
+      <div class="detail-rating" data-recipe-id="<%= recipe.id %>">
+        <span class="rating-label">Rating:</span>
+        <div class="rating-stars">
+          <% for (var s = 1; s <= 5; s++) { %>
+            <span class="rating-star interactive <%= s <= recipe.rating ? 'filled' : '' %>" data-value="<%= s %>">★</span>
+          <% } %>
+        </div>
+        <span class="rating-text"><%= recipe.rating %>/5</span>
+      </div>
     </div>
+
+    <!-- Recipe Image -->
+    <div class="detail-image-section">
+      <% if (recipe.image_path) { %>
+        <a href="<%= recipe.image_path %>" class="detail-image-link">
+          <img src="<%= recipe.image_path %>" alt="<%= recipe.title %>" class="detail-image"
+               onerror="this.onerror=null;this.style.display='none';this.parentElement.parentElement.querySelector('.broken-placeholder').style.display='block'">
+        </a>
+        <div class="detail-image-placeholder broken-placeholder" style="display:none;">
+          <span class="placeholder-icon">🍽</span>
+          <p>Image could not be loaded</p>
+        </div>
+      <% } else { %>
+        <div class="detail-image-placeholder">
+          <span class="placeholder-icon">🍽</span>
+          <p>No image available</p>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- Nutrition Info -->
+    <% if (recipe.calories != null || recipe.protein != null || recipe.carbs != null || recipe.fat != null) { %>
+      <section class="detail-section">
+        <h2>🥗 Nutrition</h2>
+        <div class="nutrition-card">
+          <div class="nutrition-item">
+            <span class="nutrition-value"><%= recipe.calories != null ? recipe.calories : '—' %></span>
+            <span class="nutrition-label">Calories</span>
+          </div>
+          <div class="nutrition-item">
+            <span class="nutrition-value"><%= recipe.protein != null ? recipe.protein + 'g' : '—' %></span>
+            <span class="nutrition-label">Protein</span>
+          </div>
+          <div class="nutrition-item">
+            <span class="nutrition-value"><%= recipe.carbs != null ? recipe.carbs + 'g' : '—' %></span>
+            <span class="nutrition-label">Carbs</span>
+          </div>
+          <div class="nutrition-item">
+            <span class="nutrition-value"><%= recipe.fat != null ? recipe.fat + 'g' : '—' %></span>
+            <span class="nutrition-label">Fat</span>
+          </div>
+        </div>
+      </section>
+    <% } %>
 
     <section class="detail-section">
       <h2>🛒 Ingredients</h2>
@@ -36,4 +89,93 @@
       </form>
     </div>
   </div>
+
+  <!-- Lightbox overlay -->
+  <div id="lightbox" class="lightbox-overlay" onclick="closeLightbox()" style="display:none;">
+    <span class="lightbox-close" onclick="event.stopPropagation();closeLightbox()">&times;</span>
+    <img class="lightbox-image" id="lightbox-img" alt="Full size image">
+  </div>
+
+  <script>
+    // Lightbox for detail image
+    (function() {
+      var links = document.querySelectorAll('.detail-image-link');
+      links.forEach(function(link) {
+        link.addEventListener('click', function(e) {
+          e.preventDefault();
+          var img = link.querySelector('img');
+          if (!img || img.style.display === 'none') return;
+          var lightbox = document.getElementById('lightbox');
+          var lightboxImg = document.getElementById('lightbox-img');
+          lightboxImg.src = img.src;
+          lightbox.style.display = 'flex';
+        });
+      });
+    })();
+
+    function closeLightbox() {
+      document.getElementById('lightbox').style.display = 'none';
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeLightbox();
+      }
+    });
+
+    // Interactive rating
+    (function() {
+      var stars = document.querySelectorAll('.rating-star.interactive');
+      if (!stars.length) return;
+
+      var container = stars[0].closest('.detail-rating');
+      var recipeId = container.dataset.recipeId;
+      var ratingText = container.querySelector('.rating-text');
+
+      stars.forEach(function(star) {
+        star.addEventListener('click', function(e) {
+          var value = parseInt(star.dataset.value);
+          if (!value) return;
+
+          var params = new URLSearchParams();
+          params.append('rating', value);
+
+          fetch('/recipes/' + recipeId + '/rate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params
+          })
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+            if (data.rating !== undefined) {
+              // Update all stars to reflect new rating
+              stars.forEach(function(s) {
+                var starVal = parseInt(s.dataset.value);
+                s.classList.toggle('filled', starVal <= data.rating);
+              });
+              ratingText.textContent = data.rating + '/5';
+            }
+          })
+          .catch(function(err) {
+            console.error('Failed to set rating:', err);
+          });
+        });
+
+        // Hover effect
+        star.addEventListener('mouseenter', function() {
+          var value = parseInt(star.dataset.value);
+          stars.forEach(function(s) {
+            var sv = parseInt(s.dataset.value);
+            s.classList.toggle('hover', sv <= value);
+          });
+        });
+
+        star.addEventListener('mouseleave', function() {
+          stars.forEach(function(s) {
+            s.classList.remove('hover');
+          });
+        });
+      });
+    })();
+  </script>
 <%- include('footer') %>

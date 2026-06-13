@@ -36,7 +36,16 @@
     </div>
   </form>
 
-  <% if (recipes.length === 0) { %>
+  <div class="toolbar">
+    <a href="/export<%= selectedCategory ? '?category=' + encodeURIComponent(selectedCategory) : '' %><%= searchTerm ? (selectedCategory ? '&' : '?') + 'search=' + encodeURIComponent(searchTerm) : '' %>" class="btn btn-sm btn-secondary">⬇ Export JSON</a>
+    <a href="/import" class="btn btn-sm btn-secondary">📥 Import</a>
+  </div>
+
+  <% if (total > 0) { %>
+    <p class="result-count"><%= total %> recipe<%= total !== 1 ? 's' : '' %> found</p>
+  <% } %>
+
+  <% if (total === 0) { %>
     <div class="empty-state">
       <% if (searchTerm && selectedCategory) { %>
         <p>No recipes match "<%= searchTerm %>" in "<%= selectedCategory %>".</p>
@@ -56,27 +65,83 @@
     <div class="recipe-grid">
       <% recipes.forEach(recipe => { %>
         <div class="recipe-card" data-recipe-id="<%= recipe.id %>">
-          <div class="card-header">
-            <h2><a href="/recipes/<%= recipe.id %>"><%= recipe.title %></a></h2>
-            <div class="card-header-end">
-              <button class="star-btn <%= recipe.favorite ? 'starred' : '' %>" data-id="<%= recipe.id %>" title="<%= recipe.favorite ? 'Remove from favorites' : 'Add to favorites' %>" aria-label="<%= recipe.favorite ? 'Remove from favorites' : 'Add to favorites' %>">
-                <%= recipe.favorite ? '★' : '☆' %>
-              </button>
-              <span class="category-badge"><%= recipe.category %></span>
+          <% if (recipe.image_path) { %>
+            <div class="card-thumbnail">
+              <img src="<%= recipe.image_path %>" alt="<%= recipe.title %>" onerror="this.onerror=null;this.style.display='none';this.parentElement.classList.add('thumbnail-broken')">
+              <span class="placeholder-icon" style="display:none;">🍽</span>
             </div>
-          </div>
-          <p class="recipe-meta">Created <%= new Date(recipe.created_at).toLocaleDateString() %></p>
-          <p class="recipe-excerpt"><%= recipe.instructions.substring(0, 120) %><% if (recipe.instructions.length > 120) { %>...<% } %></p>
-          <div class="card-actions">
-            <a href="/recipes/<%= recipe.id %>" class="btn btn-sm">View</a>
-            <a href="/recipes/<%= recipe.id %>/edit" class="btn btn-sm btn-secondary">Edit</a>
-            <form action="/recipes/<%= recipe.id %>/delete" method="POST" class="inline-form" onsubmit="return confirm('Delete this recipe?')">
-              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-            </form>
+          <% } else { %>
+            <div class="card-thumbnail card-thumbnail-placeholder">
+              <span class="placeholder-icon">🍽</span>
+            </div>
+          <% } %>
+          <div class="card-body">
+            <div class="card-header">
+              <h2><a href="/recipes/<%= recipe.id %>"><%= recipe.title %></a></h2>
+              <div class="card-header-end">
+                <button class="star-btn <%= recipe.favorite ? 'starred' : '' %>" data-id="<%= recipe.id %>" title="<%= recipe.favorite ? 'Remove from favorites' : 'Add to favorites' %>" aria-label="<%= recipe.favorite ? 'Remove from favorites' : 'Add to favorites' %>">
+                  <%= recipe.favorite ? '★' : '☆' %>
+                </button>
+                <span class="category-badge"><%= recipe.category %></span>
+              </div>
+            </div>
+            <p class="recipe-meta">Created <%= new Date(recipe.created_at).toLocaleDateString() %></p>
+            <div class="card-rating" title="<%= recipe.rating %>/5 stars">
+              <% for (var s = 1; s <= 5; s++) { %>
+                <span class="rating-star <%= s <= recipe.rating ? 'filled' : '' %>">★</span>
+              <% } %>
+            </div>
+            <p class="recipe-excerpt"><%= recipe.instructions.substring(0, 120) %><% if (recipe.instructions.length > 120) { %>...<% } %></p>
+            <div class="card-actions">
+              <a href="/recipes/<%= recipe.id %>" class="btn btn-sm">View</a>
+              <a href="/recipes/<%= recipe.id %>/edit" class="btn btn-sm btn-secondary">Edit</a>
+              <form action="/recipes/<%= recipe.id %>/delete" method="POST" class="inline-form" onsubmit="return confirm('Delete this recipe?')">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </div>
           </div>
         </div>
       <% }) %>
     </div>
+
+    <!-- Pagination -->
+    <% if (totalPages > 1) { %>
+      <div class="pagination">
+        <!-- Previous -->
+        <% if (page > 1) { %>
+          <a href="/?page=<%= page - 1 %><%= selectedCategory ? '&category=' + encodeURIComponent(selectedCategory) : '' %><%= searchTerm ? '&search=' + encodeURIComponent(searchTerm) : '' %>" class="pagination-link">← Previous</a>
+        <% } else { %>
+          <span class="pagination-link pagination-disabled">← Previous</span>
+        <% } %>
+
+        <!-- Page Numbers -->
+        <% var startPage = Math.max(1, page - 2); %>
+        <% var endPage = Math.min(totalPages, page + 2); %>
+        <% if (startPage > 1) { %>
+          <a href="/?page=1<%= selectedCategory ? '&category=' + encodeURIComponent(selectedCategory) : '' %><%= searchTerm ? '&search=' + encodeURIComponent(searchTerm) : '' %>" class="pagination-link">1</a>
+          <% if (startPage > 2) { %><span class="pagination-ellipsis">…</span><% } %>
+        <% } %>
+        <% for (var p = startPage; p <= endPage; p++) { %>
+          <% if (p === page) { %>
+            <span class="pagination-link pagination-current"><%= p %></span>
+          <% } else { %>
+            <a href="/?page=<%= p %><%= selectedCategory ? '&category=' + encodeURIComponent(selectedCategory) : '' %><%= searchTerm ? '&search=' + encodeURIComponent(searchTerm) : '' %>" class="pagination-link"><%= p %></a>
+          <% } %>
+        <% } %>
+        <% if (endPage < totalPages) { %>
+          <% if (endPage < totalPages - 1) { %><span class="pagination-ellipsis">…</span><% } %>
+          <a href="/?page=<%= totalPages %><%= selectedCategory ? '&category=' + encodeURIComponent(selectedCategory) : '' %><%= searchTerm ? '&search=' + encodeURIComponent(searchTerm) : '' %>" class="pagination-link"><%= totalPages %></a>
+        <% } %>
+
+        <!-- Next -->
+        <% if (page < totalPages) { %>
+          <a href="/?page=<%= page + 1 %><%= selectedCategory ? '&category=' + encodeURIComponent(selectedCategory) : '' %><%= searchTerm ? '&search=' + encodeURIComponent(searchTerm) : '' %>" class="pagination-link">Next →</a>
+        <% } else { %>
+          <span class="pagination-link pagination-disabled">Next →</span>
+        <% } %>
+      </div>
+      <p class="pagination-info">Page <%= page %> of <%= totalPages %></p>
+    <% } %>
   <% } %>
 <%- include('footer') %>
 
@@ -86,7 +151,6 @@
     if (!starBtn) return;
 
     const id = starBtn.dataset.id;
-    const card = starBtn.closest('.recipe-card');
 
     fetch('/recipes/' + id + '/favorite', { method: 'POST' })
       .then(function(res) { return res.json(); })

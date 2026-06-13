@@ -1,6 +1,6 @@
 <%- include('header') %>
   <h1>New Recipe</h1>
-  <form action="/recipes" method="POST" class="recipe-form">
+  <form action="/recipes" method="POST" class="recipe-form" enctype="multipart/form-data">
     <div class="form-group">
       <label for="title">Title</label>
       <input type="text" id="title" name="title" required placeholder="e.g. Chocolate Chip Cookies">
@@ -13,6 +13,52 @@
         <% }) %>
       </select>
     </div>
+
+    <!-- Image Fields -->
+    <div class="form-group">
+      <label for="image_url">Image URL <span class="optional-label">(optional)</span></label>
+      <input type="url" id="image_url" name="image_url" placeholder="https://example.com/photo.jpg">
+    </div>
+    <div class="form-group">
+      <label for="image_file">Upload Image File <span class="optional-label">(optional — .jpg, .jpeg, .png, .gif, .webp, max 5MB)</span></label>
+      <input type="file" id="image_file" name="image_file" accept=".jpg,.jpeg,.png,.gif,.webp">
+    </div>
+
+    <div class="form-group">
+      <label for="rating">Rating <span class="optional-label">(optional)</span></label>
+      <div class="rating-input-group">
+        <div class="rating-input-stars">
+          <% for (var s = 1; s <= 5; s++) { %>
+            <span class="rating-star input-star" data-value="<%= s %>">★</span>
+          <% } %>
+        </div>
+        <input type="hidden" id="rating" name="rating" value="0">
+      </div>
+    </div>
+
+    <!-- Nutrition Fields -->
+    <fieldset class="nutrition-fieldset">
+      <legend>Nutrition Info <span class="optional-label">(optional)</span></legend>
+      <div class="nutrition-grid">
+        <div class="form-group">
+          <label for="calories">Calories</label>
+          <input type="number" id="calories" name="calories" min="0" step="1" placeholder="e.g. 350">
+        </div>
+        <div class="form-group">
+          <label for="protein">Protein <span class="nutrition-unit">(g)</span></label>
+          <input type="number" id="protein" name="protein" min="0" step="0.1" placeholder="e.g. 12">
+        </div>
+        <div class="form-group">
+          <label for="carbs">Carbs <span class="nutrition-unit">(g)</span></label>
+          <input type="number" id="carbs" name="carbs" min="0" step="0.1" placeholder="e.g. 45">
+        </div>
+        <div class="form-group">
+          <label for="fat">Fat <span class="nutrition-unit">(g)</span></label>
+          <input type="number" id="fat" name="fat" min="0" step="0.1" placeholder="e.g. 14">
+        </div>
+      </div>
+    </fieldset>
+
     <div class="form-group">
       <label for="ingredients">Ingredients</label>
       <textarea id="ingredients" name="ingredients" rows="6" required placeholder="2 cups flour&#10;1 cup sugar&#10;1 tsp vanilla extract"></textarea>
@@ -26,4 +72,38 @@
       <button type="submit" class="btn btn-primary">Create Recipe</button>
     </div>
   </form>
+
+<script>
+  // Interactive star rating for create form
+  (function() {
+    var stars = document.querySelectorAll('.input-star');
+    var hiddenInput = document.getElementById('rating');
+    if (!stars.length || !hiddenInput) return;
+
+    stars.forEach(function(star) {
+      star.addEventListener('click', function() {
+        var value = parseInt(star.dataset.value);
+        hiddenInput.value = value;
+        stars.forEach(function(s) {
+          var sv = parseInt(s.dataset.value);
+          s.classList.toggle('filled', sv <= value);
+        });
+      });
+
+      star.addEventListener('mouseenter', function() {
+        var value = parseInt(star.dataset.value);
+        stars.forEach(function(s) {
+          var sv = parseInt(s.dataset.value);
+          s.classList.toggle('hover', sv <= value);
+        });
+      });
+
+      star.addEventListener('mouseleave', function() {
+        stars.forEach(function(s) {
+          s.classList.remove('hover');
+        });
+      });
+    });
+  })();
+</script>
 <%- include('footer') %>

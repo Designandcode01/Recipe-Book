@@ -1,0 +1,66 @@
+<%- include('header') %>
+  <h1>Import Recipes</h1>
+
+  <% if (result) { %>
+    <div class="import-result">
+      <div class="import-result-header <%= result.imported > 0 ? 'success' : 'warning' %>">
+        <span class="import-result-icon"><%= result.imported > 0 ? '✅' : '⚠️' %></span>
+        <div>
+          <h2>Import Complete</h2>
+          <p><strong><%= result.imported %></strong> recipe<%= result.imported !== 1 ? 's' : '' %> imported successfully.</p>
+          <% if (result.errors.length > 0) { %>
+            <p><strong><%= result.errors.length %></strong> recipe<%= result.errors.length !== 1 ? 's' : '' %> skipped due to errors.</p>
+          <% } %>
+        </div>
+      </div>
+
+      <% if (result.errors.length > 0) { %>
+        <div class="import-errors">
+          <h3>Skipped Recipes</h3>
+          <ul>
+            <% result.errors.forEach(function(err) { %>
+              <li><%= err %></li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <div class="form-actions">
+        <a href="/" class="btn btn-primary">View All Recipes</a>
+        <a href="/import" class="btn btn-secondary">Import More</a>
+      </div>
+    </div>
+  <% } else { %>
+    <p class="import-description">Upload a JSON file containing one or more recipes. Each recipe should have a <code>title</code>, <code>ingredients</code>, and <code>instructions</code> field (all required). Optional fields: <code>category</code>, <code>rating</code>, <code>image_path</code>.</p>
+
+    <div class="import-example">
+      <h3>Example JSON format:</h3>
+      <pre>[
+  {
+    "title": "Chocolate Chip Cookies",
+    "ingredients": "2 cups flour\n1 cup sugar\n1 cup chocolate chips",
+    "instructions": "1. Mix dry ingredients\n2. Add chocolate chips\n3. Bake at 350°F for 10 min",
+    "category": "Dessert",
+    "rating": 5
+  },
+  {
+    "title": "Caesar Salad",
+    "ingredients": "1 head romaine lettuce\n1/2 cup Caesar dressing",
+    "instructions": "1. Wash and chop lettuce\n2. Toss with dressing",
+    "category": "Lunch"
+  }
+]</pre>
+    </div>
+
+    <form action="/import" method="POST" class="recipe-form" enctype="multipart/form-data">
+      <div class="form-group">
+        <label for="import_file">Select JSON file</label>
+        <input type="file" id="import_file" name="import_file" accept=".json" required>
+      </div>
+      <div class="form-actions">
+        <a href="/" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Import Recipes</button>
+      </div>
+    </form>
+  <% } %>
+<%- include('footer') %>

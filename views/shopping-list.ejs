@@ -1,0 +1,125 @@
+<%- include('header') %>
+  <div class="planner-header">
+    <h1>🛒 Shopping List</h1>
+    <div class="planner-nav">
+      <a href="/meal-planner/shopping-list?week=<%= weekOffset - 1 %>" class="btn btn-sm btn-secondary">← Previous Week</a>
+      <span class="planner-week-label"><%= weekLabel %></span>
+      <a href="/meal-planner/shopping-list?week=<%= weekOffset + 1 %>" class="btn btn-sm btn-secondary">Next Week →</a>
+    </div>
+  </div>
+
+  <% if (aggregated.length === 0) { %>
+    <div class="empty-state">
+      <p>No recipes in this week's meal plan yet.</p>
+      <a href="/meal-planner?week=<%= weekOffset %>" class="btn btn-primary">Set Up Your Meal Plan</a>
+    </div>
+  <% } else { %>
+    <div class="shopping-toolbar">
+      <span class="shopping-count"><%= aggregated.length %> ingredients from <%= recipes.length %> recipe<%= recipes.length !== 1 ? 's' : '' %></span>
+      <div class="shopping-toolbar-actions">
+        <button class="btn btn-sm btn-secondary" onclick="toggleAll()">Toggle All</button>
+        <button class="btn btn-sm btn-secondary" onclick="clearAll()">Uncheck All</button>
+        <button class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ Print</button>
+        <a href="/meal-planner?week=<%= weekOffset %>" class="btn btn-sm btn-secondary">← Back to Planner</a>
+      </div>
+    </div>
+
+    <!-- Ingredients grouped by recipe -->
+    <div class="shopping-section">
+      <h2 class="shopping-section-title">📋 All Ingredients</h2>
+      <div class="shopping-list" id="shopping-list">
+        <% aggregated.forEach(function(item, idx) { %>
+          <label class="shopping-item">
+            <input type="checkbox" class="shopping-checkbox" data-index="<%= idx %>">
+            <span class="shopping-checkmark"></span>
+            <span class="shopping-item-text"><%= item.display %></span>
+            <span class="shopping-item-recipes">
+              <% item.recipes.forEach(function(r, ri) { %>
+                <a href="/recipes/<%= r.id %>" class="shopping-recipe-tag"><%= r.title %></a><%= ri < item.recipes.length - 1 ? '' : '' %>
+              <% }) %>
+            </span>
+          </label>
+        <% }) %>
+      </div>
+    </div>
+
+    <!-- Ingredients per recipe -->
+    <div class="shopping-section">
+      <h2 class="shopping-section-title">📖 By Recipe</h2>
+      <% recipes.forEach(function(recipe) { %>
+        <details class="shopping-recipe-group" open>
+          <summary class="shopping-recipe-heading">
+            <span><%= recipe.title %></span>
+            <span class="category-badge"><%= recipe.category %></span>
+          </summary>
+          <div class="shopping-recipe-ingredients">
+            <% var lines = recipe.ingredients.split('\n').map(function(l) { return l.trim(); }).filter(function(l) { return l; }); %>
+            <% lines.forEach(function(line) { %>
+              <label class="shopping-item shopping-item-sub">
+                <input type="checkbox" class="shopping-checkbox">
+                <span class="shopping-checkmark"></span>
+                <span class="shopping-item-text"><%= line %></span>
+              </label>
+            <% }) %>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <script>
+    // Persist checkbox state in localStorage
+    (function() {
+      var key = 'shopping-list-week-<%= weekOffset %>';
+      var saved = localStorage.getItem(key);
+      var checked = saved ? JSON.parse(saved) : [];
+
+      document.querySelectorAll('.shopping-checkbox').forEach(function(cb) {
+        var idx = cb.dataset.index;
+        if (idx !== undefined && checked.includes(idx)) {
+          cb.checked = true;
+          cb.closest('.shopping-item').classList.add('shopping-checked');
+        }
+
+        cb.addEventListener('change', function() {
+          var item = cb.closest('.shopping-item');
+          if (cb.checked) {
+            item.classList.add('shopping-checked');
+          } else {
+            item.classList.remove('shopping-checked');
+          }
+          saveState();
+        });
+      });
+
+      function saveState() {
+        var checked = [];
+        document.querySelectorAll('.shopping-checkbox[data-index]').forEach(function(cb) {
+          if (cb.checked) checked.push(cb.dataset.index);
+        });
+        try {
+          localStorage.setItem(key, JSON.stringify(checked));
+        } catch(e) {}
+      }
+
+      window.toggleAll = function() {
+        var allChecked = document.querySelectorAll('.shopping-checkbox:checked').length === document.querySelectorAll('.shopping-checkbox[data-index]').length;
+        document.querySelectorAll('.shopping-checkbox[data-index]').forEach(function(cb) {
+          cb.checked = !allChecked;
+          var item = cb.closest('.shopping-item');
+          if (cb.checked) item.classList.add('shopping-checked');
+          else item.classList.remove('shopping-checked');
+        });
+        saveState();
+      };
+
+      window.clearAll = function() {
+        document.querySelectorAll('.shopping-checkbox[data-index]').forEach(function(cb) {
+          cb.checked = false;
+          cb.closest('.shopping-item').classList.remove('shopping-checked');
+        });
+        saveState();
+      };
+    })();
+  </script>
+<%- include('footer') %>

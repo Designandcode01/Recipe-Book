@@ -1,0 +1,372 @@
+<%- include('header') %>
+  <div class="planner-header">
+    <h1>📅 Meal Planner</h1>
+    <div class="planner-nav">
+      <a href="/meal-planner?week=<%= weekOffset - 1 %>" class="btn btn-sm btn-secondary">← Previous Week</a>
+      <span class="planner-week-label"><%= weekLabel %></span>
+      <a href="/meal-planner?week=<%= weekOffset + 1 %>" class="btn btn-sm btn-secondary">Next Week →</a>
+      <a href="/meal-planner/shopping-list?week=<%= weekOffset %>" class="btn btn-sm btn-primary">🛒 Shopping List</a>
+      <a href="/meal-planner/export?week=<%= weekOffset %>" class="btn btn-sm btn-secondary">📤 Export</a>
+      <button class="btn btn-sm btn-secondary" onclick="document.getElementById('import-file-input').click()">📥 Import</button>
+      <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="importMealPlan(event)">
+      <div class="planner-copy-group">
+        <button class="btn btn-sm btn-secondary" onclick="showCopyModal()">📋 Copy Week</button>
+        <select id="copy-target-week" class="planner-copy-select" onchange="copyWeek()">
+          <option value="">Copy to…</option>
+          <% for (var offset = -4; offset <= 4; offset++) { %>
+            <% if (offset !== 0) { %>
+              <option value="<%= offset %>">
+                <%= offset < 0 ? offset + ' week' + (offset === -1 ? '' : 's') + ' ago' : offset + ' week' + (offset === 1 ? '' : 's') + ' ahead' %>
+              </option>
+            <% } %>
+          <% } %>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="planner-grid">
+    <div class="planner-grid-header">
+      <div class="planner-slot-label"></div>
+      <% days.forEach(function(day) { %>
+        <div class="planner-day-header <%= day.date === new Date().toISOString().split('T')[0] ? 'planner-today' : '' %>">
+          <span class="planner-day-name"><%= day.dayName %></span>
+          <span class="planner-date"><%= day.date %></span>
+        </div>
+      <% }) %>
+    </div>
+
+    <% mealSlots.forEach(function(slot) { %>
+      <div class="planner-row">
+        <div class="planner-slot-label">
+          <span class="planner-slot-icon">
+            <% if (slot === 'breakfast') { %>🌅<% } else if (slot === 'lunch') { %>☀️<% } else if (slot === 'dinner') { %>🌙<% } else { %>🍿<% } %>
+          </span>
+          <span><%= slot.charAt(0).toUpperCase() + slot.slice(1) %></span>
+        </div>
+        <% days.forEach(function(day) { %>
+          <% var entry = plan[day.date] && plan[day.date][slot]; %>
+          <div class="planner-cell <%= entry ? 'planner-cell-filled' : 'planner-cell-empty' %>" data-date="<%= day.date %>" data-slot="<%= slot %>">
+            <% if (entry) { %>
+              <div class="planner-recipe" draggable="true" data-recipe-id="<%= entry.recipe_id %>" data-plan-id="<%= entry.id %>" title="<%= entry.title %>">
+                <a href="/recipes/<%= entry.recipe_id %>" class="planner-recipe-link"><%= entry.title %></a>
+                <button class="planner-remove-btn" data-id="<%= entry.id %>" title="Remove" aria-label="Remove <%= entry.title %>">&times;</button>
+              </div>
+            <% } else { %>
+              <button class="planner-add-btn" data-date="<%= day.date %>" data-slot="<%= slot %>" title="Add recipe" aria-label="Add recipe for <%= day.date %> <%= slot %>">+</button>
+            <% } %>
+          </div>
+        <% }) %>
+      </div>
+    <% }) %>
+
+    <!-- Calorie Totals Row -->
+    <div class="planner-row planner-calories-row">
+      <div class="planner-slot-label planner-calories-label">
+        <span>🔥 Calories</span>
+      </div>
+      <% days.forEach(function(day) { %>
+        <% var cal = dailyCalories[day.date]; %>
+        <div class="planner-cell planner-calories-cell">
+          <% if (cal && cal > 0) { %>
+            <span class="planner-cal-value"><%= cal %></span>
+          <% } else { %>
+            <span class="planner-cal-empty">—</span>
+          <% } %>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+
+  <!-- Recipe Picker Modal -->
+  <div id="recipe-modal" class="planner-modal-overlay" style="display:none;" onclick="closeModal(event)">
+    <div class="planner-modal" onclick="event.stopPropagation()">
+      <div class="planner-modal-header">
+        <h3>Select Recipe</h3>
+        <button class="planner-modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="planner-modal-body">
+        <input type="text" id="recipe-search" class="planner-search-input" placeholder="Search recipes..." oninput="filterRecipes()">
+        <input type="hidden" id="modal-date">
+        <input type="hidden" id="modal-slot">
+        <div id="recipe-list" class="planner-recipe-list">
+          <% recipes.forEach(function(recipe) { %>
+            <button class="planner-recipe-option" data-id="<%= recipe.id %>" onclick="selectRecipe(<%= recipe.id %>)">
+              <span class="planner-recipe-option-title"><%= recipe.title %></span>
+              <span class="planner-recipe-option-category"><%= recipe.category %></span>
+            </button>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var currentDate = '';
+    var currentSlot = '';
+
+    // Open modal on add button click
+    document.addEventListener('click', function(e) {
+      var addBtn = e.target.closest('.planner-add-btn');
+      if (!addBtn) return;
+
+      currentDate = addBtn.dataset.date;
+      currentSlot = addBtn.dataset.slot;
+      document.getElementById('modal-date').value = currentDate;
+      document.getElementById('modal-slot').value = currentSlot;
+      document.getElementById('recipe-search').value = '';
+      filterRecipes();
+      document.getElementById('recipe-modal').style.display = 'flex';
+    });
+
+    // Close modal
+    function closeModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById('recipe-modal').style.display = 'none';
+    }
+
+    // Filter recipes in modal
+    function filterRecipes() {
+      var query = document.getElementById('recipe-search').value.toLowerCase();
+      var options = document.querySelectorAll('.planner-recipe-option');
+      options.forEach(function(opt) {
+        var title = opt.querySelector('.planner-recipe-option-title').textContent.toLowerCase();
+        var category = opt.querySelector('.planner-recipe-option-category').textContent.toLowerCase();
+        opt.style.display = (!query || title.includes(query) || category.includes(query)) ? '' : 'none';
+      });
+    }
+
+    // Select a recipe
+    function selectRecipe(recipeId) {
+      var date = document.getElementById('modal-date').value;
+      var slot = document.getElementById('modal-slot').value;
+
+      fetch('/meal-planner/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'recipe_id=' + recipeId + '&date=' + encodeURIComponent(date) + '&meal_slot=' + encodeURIComponent(slot)
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          location.reload();
+        } else {
+          alert('Error: ' + (data.error || 'Could not add recipe'));
+        }
+      })
+      .catch(function(err) {
+        console.error('Failed to add recipe:', err);
+        alert('Failed to add recipe');
+      });
+    }
+
+    // Remove a recipe from the plan
+    document.addEventListener('click', function(e) {
+      var removeBtn = e.target.closest('.planner-remove-btn');
+      if (!removeBtn) return;
+
+      var id = removeBtn.dataset.id;
+      if (!confirm('Remove this recipe from the plan?')) return;
+
+      fetch('/meal-planner/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'id=' + id
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          location.reload();
+        } else {
+          alert('Error: ' + (data.error || 'Could not remove recipe'));
+        }
+      })
+      .catch(function(err) {
+        console.error('Failed to remove recipe:', err);
+        alert('Failed to remove recipe');
+      });
+    });
+
+    // Copy week
+    function showCopyModal() {
+      var select = document.getElementById('copy-target-week');
+      select.style.display = select.style.display === 'none' ? 'inline-block' : 'none';
+      if (select.style.display !== 'none') {
+        select.focus();
+      }
+    }
+
+    function copyWeek() {
+      var select = document.getElementById('copy-target-week');
+      var targetWeek = select.value;
+      if (!targetWeek) {
+        select.style.display = 'none';
+        return;
+      }
+
+      if (!confirm('Copy this week\'s plan to ' + select.options[select.selectedIndex].text + '? This will replace any existing recipes in those slots.')) return;
+
+      fetch('/meal-planner/copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'source_week=<%= weekOffset %>&target_week=' + targetWeek
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          alert('Copied ' + data.copied + ' recipe' + (data.copied !== 1 ? 's' : '') + ' to the target week!');
+          select.value = '';
+          select.style.display = 'none';
+        } else {
+          alert('Error: ' + (data.error || 'Could not copy'));
+        }
+      })
+      .catch(function(err) {
+        console.error('Copy failed:', err);
+        alert('Failed to copy week');
+      });
+    }
+
+    // Close modal on Escape key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeModal({ target: document, currentTarget: document });
+    });
+
+    // Import meal plan from JSON
+    function importMealPlan(event) {
+      var file = event.target.files[0];
+      if (!file) return;
+
+      if (!confirm('Importing will replace any existing recipes in overlapping slots. Continue?')) {
+        event.target.value = '';
+        return;
+      }
+
+      var formData = new FormData();
+      formData.append('import_file', file);
+
+      fetch('/meal-planner/import', {
+        method: 'POST',
+        body: formData
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        event.target.value = '';
+        if (data.success) {
+          var msg = 'Imported ' + data.imported + ' meal plan entr' + (data.imported === 1 ? 'y' : 'ies') + '!';
+          if (data.errors && data.errors.length > 0) {
+            msg += '\n\nSkipped ' + data.errors.length + ' entr' + (data.errors.length === 1 ? 'y' : 'ies') + ':';
+            data.errors.slice(0, 5).forEach(function(e) { msg += '\n• ' + e; });
+            if (data.errors.length > 5) msg += '\n• ...and ' + (data.errors.length - 5) + ' more';
+          }
+          alert(msg);
+          location.reload();
+        } else {
+          alert('Import failed: ' + (data.error || 'Unknown error'));
+        }
+      })
+      .catch(function(err) {
+        event.target.value = '';
+        console.error('Import failed:', err);
+        alert('Import failed: ' + err.message);
+      });
+    }
+
+    // === Drag and Drop ===
+    var draggedRecipeId = null;
+    var draggedPlanId = null;
+
+    document.addEventListener('dragstart', function(e) {
+      var recipe = e.target.closest('.planner-recipe');
+      if (!recipe) return;
+
+      draggedRecipeId = recipe.dataset.recipeId;
+      draggedPlanId = recipe.dataset.planId;
+      recipe.classList.add('planner-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', recipe.dataset.recipeId);
+    });
+
+    document.addEventListener('dragend', function(e) {
+      var recipe = e.target.closest('.planner-recipe');
+      if (recipe) recipe.classList.remove('planner-dragging');
+      document.querySelectorAll('.planner-cell.planner-drop-target').forEach(function(c) {
+        c.classList.remove('planner-drop-target');
+      });
+      draggedRecipeId = null;
+      draggedPlanId = null;
+    });
+
+    document.addEventListener('dragover', function(e) {
+      var cell = e.target.closest('.planner-cell');
+      if (!cell) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    });
+
+    document.addEventListener('dragenter', function(e) {
+      var cell = e.target.closest('.planner-cell');
+      if (cell) {
+        cell.classList.add('planner-drop-target');
+      }
+    });
+
+    document.addEventListener('dragleave', function(e) {
+      var cell = e.target.closest('.planner-cell');
+      if (cell) {
+        // Only remove if we're actually leaving the cell (not entering a child)
+        var related = e.relatedTarget;
+        if (!related || !cell.contains(related)) {
+          cell.classList.remove('planner-drop-target');
+        }
+      }
+    });
+
+    document.addEventListener('drop', function(e) {
+      var cell = e.target.closest('.planner-cell');
+      if (!cell) return;
+      e.preventDefault();
+
+      cell.classList.remove('planner-drop-target');
+
+      var targetDate = cell.dataset.date;
+      var targetSlot = cell.dataset.slot;
+
+      if (!draggedRecipeId || !targetDate || !targetSlot) return;
+
+      // Build the list of fetch calls
+      var requests = [];
+
+      // If dragging from an existing slot, remove it first
+      if (draggedPlanId) {
+        var removePromise = fetch('/meal-planner/remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'id=' + draggedPlanId
+        }).then(function(r) { return r.json(); });
+        requests.push(removePromise);
+      }
+
+      // Add to the new slot (if it's a different slot or we're moving from outside)
+      var addPromise = fetch('/meal-planner/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'recipe_id=' + draggedRecipeId + '&date=' + encodeURIComponent(targetDate) + '&meal_slot=' + encodeURIComponent(targetSlot)
+      }).then(function(r) { return r.json(); });
+      requests.push(addPromise);
+
+      Promise.all(requests).then(function(responses) {
+        var allOk = responses.every(function(r) { return r.success; });
+        if (allOk) {
+          location.reload();
+        } else {
+          var errMsg = responses.filter(function(r) { return !r.success; }).map(function(r) { return r.error; }).join(', ');
+          alert('Error moving recipe: ' + (errMsg || 'Unknown error'));
+        }
+      }).catch(function(err) {
+        console.error('Drop failed:', err);
+        alert('Failed to move recipe');
+      });
+    });
+  </script>
+<%- include('footer') %>
