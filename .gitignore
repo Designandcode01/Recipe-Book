@@ -1,0 +1,17 @@
+node_modules/
+dist/
+
+# Database files
+recipes.db
+recipes.db-shm
+recipes.db-wal
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
